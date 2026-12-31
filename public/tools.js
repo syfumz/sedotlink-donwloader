@@ -142,7 +142,7 @@ $('shortAlias').addEventListener('keydown', (e) => { if (e.key === 'Enter') make
 paintMyShorts();
 
 // --- Alat foto: hapus latar & jernihkan ---------------------------------------
-// Keduanya diproses di SERVER. Dulu hapus latar mengunduh model ±66 MB ke
+// Keduanya diproses di SERVER. Dulu hapus latar memproses di HP dan
 // browser HP dan selalu "failed to fetch" di HP Bupati; sekarang foto
 // dikecilkan dulu di HP (ratusan KB) lalu diupload, hasilnya PNG/JPEG.
 let photoMode = 'removebg';

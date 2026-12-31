@@ -10,6 +10,8 @@ sekaligus, converter file dari HP (maks 50 MB), foto profil HD
 PNG transparan di server + jernihkan gambar 2x/4x), dan tombol bagikan langsung
 (Web Share API) untuk meneruskan hasil ke WhatsApp/Telegram/aplikasi lain. Live di https://sedotlink.vercel.app
 
+**Update paksa (v7.6.1):** service worker diperiksa ulang tiap halaman dibuka/kembali terlihat (`updateViaCache: 'none'` + `reg.update()`), SW baru langsung aktif (`skipWaiting` + `clients.claim`) dan halaman dimuat ulang sekali; halaman membandingkan versinya dengan `/api/health` dan menampilkan banner "Versi baru tersedia" + tombol Muat Ulang (membersihkan cache + unregister SW) bila tertinggal. `sw.js`/`tools.js`/`index.html` disajikan `no-cache`. Ini memperbaiki klien lama yang bertahan di versi hapus-latar-di-HP.
+
 **Tampilan (v7.5):** mobile-first — di HP navigasi 5 alat (Unduh, Converter,
 Profil, Link, Foto) jadi bottom navigation bar ikon + label yang selalu
 terlihat dan enak di jempol; di desktop jadi tab bar pill di tengah. Hero

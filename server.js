@@ -1258,7 +1258,7 @@ async function getProfilePhoto(platform, username) {
 }
 
 // --- Hapus latar di SERVER (ONNX WASM) -------------------------------------
-// Dulu model diunduh & dijalankan di browser HP (±66 MB: library + WASM +
+// Dulu model dijalankan di browser HP (±66 MB: library + WASM +
 // model RMBG) dan di HP Bupati selalu "failed to fetch". Sekarang foto kecil
 // yang diupload, model jalan di server: Rapi = RMBG-1.4 q8 (1024×1024,
 // ±13 dtk), Cepat = MODNet q8 (sisi terpendek 512, ±2 dtk). Mesin + model
@@ -1464,7 +1464,7 @@ async function handler(req, res) {
 
   if (u.pathname === '/api/health') {
     return sendJson(res, 200, {
-      ok: true, app: 'SedotLink', version: '7.6.0',
+      ok: true, app: 'SedotLink', version: '7.6.1',
       platforms: PLATFORMS.map((p) => p.name),
       features: ['preview', 'photos', 'live-photo', 'mp3-cover', 'queue', 'pwa-share', 'converter', 'converter-plus', 'profile-photo', 'share', 'blob-upload', 'shortlink', 'removebg-server', 'enhance'],
       ffmpeg: HAS_FFMPEG,
@@ -2033,8 +2033,9 @@ async function handler(req, res) {
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Tidak ditemukan'); }
     const headers = { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' };
-    // Service worker & manifest jangan dicache lama agar update cepat sampai.
-    if (/\/(sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache';
+    // Halaman, tools.js, service worker & manifest jangan dicache lama:
+    // klien lama pernah bertahan di versi rusak (proses berat di HP) karena ini.
+    if (u.pathname === '/' || /\/(index\.html|tools\.js|sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache, must-revalidate';
     if (u.pathname === '/sw.js') headers['Service-Worker-Allowed'] = '/';
     res.writeHead(200, headers);
     res.end(data);

@@ -1027,9 +1027,60 @@ $('installBtn').addEventListener('click', async () => {
 if (window.matchMedia('(display-mode: standalone)').matches) {
   $('installBtn').style.display = 'none';
 }
+// --- Update paksa (v7.6.1): klien lama pernah bertahan di versi rusak
+// karena service worker tidak pernah diperiksa ulang. Sekarang: periksa
+// SW baru tiap halaman dibuka/kembali terlihat, muat ulang sekali saat
+// SW baru mengambil alih, dan bandingkan versi halaman dengan server.
+const PAGE_VERSION = '7.6.1';
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (swReloaded || sessionStorage.getItem('sl-sw-reloaded')) return;
+    swReloaded = true;
+    sessionStorage.setItem('sl-sw-reloaded', '1');
+    location.reload();
+  });
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+      const check = () => reg.update().catch(() => {});
+      check();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60 * 1000);
+      reg.addEventListener('updatefound', () => {
+        const nw = reg.installing;
+        if (nw) nw.addEventListener('statechange', () => {
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) nw.postMessage({ type: 'SKIP_WAITING' });
+        });
+      });
+    } catch (e) { /* SW gagal: halaman tetap jalan dari jaringan */ }
+  });
 }
+async function hardReload() {
+  try {
+    if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
+    if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map((r) => r.unregister())); }
+  } catch (e) {}
+  location.reload();
+}
+(async function versionCheck() {
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store' });
+    if (!r.ok) return;
+    const h = await r.json();
+    if (!h.version || h.version === PAGE_VERSION) return;
+    const bar = document.createElement('div');
+    bar.setAttribute('role', 'alert');
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9999;background:#1d1430;color:#fff;border:1px solid #a855f7;border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 12px 32px rgba(0,0,0,.45);font-size:15px';
+    bar.innerHTML = '<span>Versi baru SedotLink (' + h.version + ') tersedia. Muat ulang biar perbaikan terpakai.</span>';
+    const btn = document.createElement('button');
+    btn.textContent = 'Muat Ulang';
+    btn.style.cssText = 'flex:0 0 auto;min-height:48px;padding:0 18px;border:0;border-radius:12px;background:linear-gradient(90deg,#a855f7,#ec4899,#f97316);color:#fff;font-weight:700;font-size:15px;cursor:pointer';
+    btn.addEventListener('click', hardReload);
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+  } catch (e) { /* offline: abaikan */ }
+})();
 // Dibuka dari menu Bagikan aplikasi lain: ?url= / ?text= / ?title=
 (function fromShareTarget() {
   const q = new URLSearchParams(location.search);
