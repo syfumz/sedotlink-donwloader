@@ -1,0 +1,12 @@
+{
+  "functions": {
+    "server.js": {
+      "includeFiles": "{bin,public}/**",
+      "maxDuration": 60
+    },
+    "api/**/*.js": {
+      "includeFiles": "{bin,public}/**",
+      "maxDuration": 60
+    }
+  }
+}
