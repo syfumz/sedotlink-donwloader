@@ -161,7 +161,7 @@ function setPhotoMode(mode) {
   $('photoModeDesc').textContent = mode === 'removebg'
     ? 'Latar foto dihapus jadi PNG transparan, siap buat stiker atau tempelan. '
       + 'Foto dikecilkan dulu di HP-mu lalu diproses di server, jadi tidak ada '
-      + 'unduhan model besar. Mode Rapi sekitar 5–15 detik, Cepat sekitar 3 detik.'
+      + 'unduhan model besar. Mode Rapi sekitar 15–40 detik, Cepat sekitar 3 detik.'
     : 'Foto buram atau kecil diperbesar 2×/4×, noise dikurangi, lalu ditajamkan. '
       + 'Detail yang sudah hilang tidak bisa dikarang kembali, tapi hasilnya lebih '
       + 'besar dan lebih tegas. Maksimal 50 MB.';

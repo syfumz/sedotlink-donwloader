@@ -10,7 +10,7 @@ sekaligus, converter file dari HP (maks 50 MB), foto profil HD
 PNG transparan di server + jernihkan gambar 2x/4x), dan tombol bagikan langsung
 (Web Share API) untuk meneruskan hasil ke WhatsApp/Telegram/aplikasi lain. Live di https://sedotlink.vercel.app
 
-**Update paksa (v7.6.1):** service worker diperiksa ulang tiap halaman dibuka/kembali terlihat (`updateViaCache: 'none'` + `reg.update()`), SW baru langsung aktif (`skipWaiting` + `clients.claim`) dan halaman dimuat ulang sekali; halaman membandingkan versinya dengan `/api/health` dan menampilkan banner "Versi baru tersedia" + tombol Muat Ulang (membersihkan cache + unregister SW) bila tertinggal. `sw.js`/`tools.js`/`index.html` disajikan `no-cache`. Ini memperbaiki klien lama yang bertahan di versi hapus-latar-di-HP.
+**Update paksa (v7.7.0):** service worker diperiksa ulang tiap halaman dibuka/kembali terlihat (`updateViaCache: 'none'` + `reg.update()`), SW baru langsung aktif (`skipWaiting` + `clients.claim`) dan halaman dimuat ulang sekali; halaman membandingkan versinya dengan `/api/health` dan menampilkan banner "Versi baru tersedia" + tombol Muat Ulang (membersihkan cache + unregister SW) bila tertinggal. `sw.js`/`tools.js`/`index.html` disajikan `no-cache`. Ini memperbaiki klien lama yang bertahan di versi hapus-latar-di-HP.
 
 **Tampilan (v7.5):** mobile-first — di HP navigasi 5 alat (Unduh, Converter,
 Profil, Link, Foto) jadi bottom navigation bar ikon + label yang selalu
@@ -72,7 +72,8 @@ konten yang butuh login.
     http/https, URL lokal/private dan domain SedotLink sendiri ditolak,
     rate limit pembuatan per IP, tidak ada data pribadi pengklik yang disimpan.
   - Alat foto (tab Alat Foto): **hapus latar** diproses di SERVER memakai
-    ONNX WASM (model silueta mode Rapi ±5 dtk, MODNet terkuantisasi mode
+    ONNX WASM (model RMBG-1.4 terkuantisasi 1024×1024 + refinement mask
+    mode Rapi, MODNet terkuantisasi mode
     Cepat ±2 dtk; mesin + model diunduh saat build ke `bin/`, lihat
     `scripts/fetch-binaries.js`) menghasilkan PNG transparan maks 1600 px.
     Foto dikecilkan dulu di HP sebelum upload. Dulu model ±66 MB diunduh

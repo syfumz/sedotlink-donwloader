@@ -1,7 +1,7 @@
 // Unduh binary standalone saat build (Vercel serverless tidak punya
 // yt-dlp/ffmpeg bawaan): yt-dlp resmi + ffmpeg static (eugeneware/ffmpeg-static,
 // build johnvansickle) untuk konversi MP3 + cover, plus mesin ONNX WASM dan
-// model hapus latar (silueta + MODNet terkuantisasi) yang jalan di SERVER —
+// model hapus latar (RMBG-1.4 + MODNet terkuantisasi) yang jalan di SERVER —
 // HP pengguna tidak lagi mengunduh puluhan MB model (itu yang membuat alat
 // foto "failed to fetch" di HP).
 const fs = require('fs');
@@ -50,9 +50,9 @@ const TARGETS = [
     minSize: 1000000,
   },
   {
-    name: 'model silueta',
-    url: 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/silueta.onnx',
-    dest: path.join(BIN_DIR, 'models', 'silueta.onnx'),
+    name: 'model RMBG-1.4',
+    url: 'https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx',
+    dest: path.join(BIN_DIR, 'models', 'rmbg-1.4-q8.onnx'),
     minSize: 1000000,
   },
 ];

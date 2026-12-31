@@ -1,8 +1,8 @@
 // Service worker SedotLink: cache halaman utama + ikon saja.
 // API dan unduhan TIDAK pernah dicache.
-// v7.6.1: paksa update — klien lama pernah bertahan di versi rusak
+// v7.7.0: paksa update — klien lama pernah bertahan di versi rusak
 // (hapus latar proses di HP) karena tidak pernah memeriksa SW baru.
-const CACHE = 'sedotlink-v7-6-1';
+const CACHE = 'sedotlink-v7-7-0';
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/tools.js'];
 
 self.addEventListener('install', (e) => {

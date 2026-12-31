@@ -559,11 +559,11 @@
       </div>
       <p class="sub" id="photoModeDesc">Latar foto dihapus jadi PNG transparan, siap buat
         stiker atau tempelan. Foto dikecilkan dulu di HP-mu lalu diproses di server,
-        jadi tidak ada unduhan model besar. Mode Rapi sekitar 5–15 detik.</p>
+        jadi tidak ada unduhan model besar. Mode Rapi sekitar 15–40 detik, potongannya jauh lebih halus.</p>
       <div class="aliasrow" id="removebgQualityRow">
         <span class="prefix">Kualitas:</span>
         <select id="removebgQuality" aria-label="Kualitas hapus latar">
-          <option value="rapi" selected>Rapi — potongan halus, ±5–15 detik</option>
+          <option value="rapi" selected>Rapi — potongan halus, ±15–40 detik</option>
           <option value="cepat">Cepat — ±3 detik, tepi lebih kasar</option>
         </select>
       </div>
@@ -1027,11 +1027,11 @@ $('installBtn').addEventListener('click', async () => {
 if (window.matchMedia('(display-mode: standalone)').matches) {
   $('installBtn').style.display = 'none';
 }
-// --- Update paksa (v7.6.1): klien lama pernah bertahan di versi rusak
+// --- Update paksa (v7.7.0): klien lama pernah bertahan di versi rusak
 // karena service worker tidak pernah diperiksa ulang. Sekarang: periksa
 // SW baru tiap halaman dibuka/kembali terlihat, muat ulang sekali saat
 // SW baru mengambil alih, dan bandingkan versi halaman dengan server.
-const PAGE_VERSION = '7.6.1';
+const PAGE_VERSION = '7.7.0';
 if ('serviceWorker' in navigator) {
   let swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
