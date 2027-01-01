@@ -815,7 +815,11 @@ function parseConvertOpts(fields) {
     start: num(fields.start, 0, 36000, 0),
     dur: num(fields.dur, 0, 36000, 0), // 0 = sampai habis
     res: pick(fields.res, ['0', '1080', '720', '480', '360'], '0'),
-    targetmb: pick(fields.targetmb, ['0', '5', '10', '16'], '0'),
+    // Target ukuran video MB: pilihan 5/10/16/25 atau custom 1–50.
+    targetmb: String(Math.round(num(fields.targetmb, 0, 50, 0) * 10) / 10),
+    // Kompres foto target KB (50–5000) + format hasil.
+    targetkb: Math.round(num(fields.targetkb, 10, 5000, 200)),
+    format: pick(fields.format, ['jpg', 'webp'], 'jpg'),
     gifw: pick(fields.gifw, ['320', '480', '640'], '480'),
     giffps: pick(fields.giffps, ['8', '12', '15', '24'], '12'),
     bitrate: pick(fields.bitrate, ['128', '192', '320'], '192'),
@@ -898,7 +902,7 @@ function convertPlan(probe, target, opts = {}) {
     'video:mp4': () => {
       if (o.targetmb !== '0') {
         if (!effDur) return { error: 'Durasi video tidak terbaca, target ukuran tidak bisa dihitung.' };
-        const totalKbps = (parseInt(o.targetmb, 10) * 8 * 1024 * 0.96) / effDur;
+        const totalKbps = (parseFloat(o.targetmb) * 8 * 1024 * 0.94) / effDur;
         const audioKbps = probe.audioCodec ? Math.min(128, Math.max(48, totalKbps * 0.15)) : 0;
         const videoKbps = Math.max(80, Math.floor(totalKbps - audioKbps));
         return videoOut(['-c:v', 'libx264', '-preset', 'veryfast',
@@ -1257,246 +1261,11 @@ async function getProfilePhoto(platform, username) {
   return best;
 }
 
-// --- Hapus latar di SERVER (ONNX WASM) -------------------------------------
-// Dulu model dijalankan di browser HP (±66 MB: library + WASM +
-// model RMBG) dan di HP Bupati selalu "failed to fetch". Sekarang foto kecil
-// yang diupload, model jalan di server: Rapi = RMBG-1.4 terkuantisasi
-// (1024×1024) + refinement mask, Cepat = MODNet q8 (sisi terpendek 512,
-// ±2 dtk). Dulu Rapi memakai silueta 320×320: mask kecil diperbesar ke
-// 1600 px sehingga tepi lembek dan berhalo ("kurang rapi" kata Bupati).
-// Mesin + model diunduh saat build ke bin/ (scripts/fetch-binaries.js).
-const ORT_DIR = path.join(__dirname, 'bin', 'ort');
-const MODEL_DIR = path.join(__dirname, 'bin', 'models');
-const HAS_REMOVEBG = HAS_FFMPEG
-  && fs.existsSync(path.join(ORT_DIR, 'ort.wasm.bundle.min.mjs'))
-  && fs.existsSync(path.join(MODEL_DIR, 'modnet-quantized.onnx'))
-  && fs.existsSync(path.join(MODEL_DIR, 'rmbg-1.4-q8.onnx'));
-let ortLib = null;
-const removebgSessions = {};
-async function getRemovebgSession(quality) {
-  if (removebgSessions[quality]) return removebgSessions[quality];
-  if (!ortLib) {
-    const { pathToFileURL } = require('url');
-    ortLib = await import(pathToFileURL(
-      path.join(ORT_DIR, 'ort.wasm.bundle.min.mjs')).href);
-    ortLib.env.wasm.numThreads = Math.max(1, Math.min(4, os.cpus().length));
-    ortLib.env.wasm.wasmPaths = ORT_DIR + path.sep;
-  }
-  const modelFile = quality === 'rapi'
-    ? 'rmbg-1.4-q8.onnx' : 'modnet-quantized.onnx';
-  const modelPath = path.join(MODEL_DIR, modelFile);
-  if (!fs.existsSync(modelPath)) {
-    throw new Error('Model hapus latar belum tersedia di server ini.');
-  }
-  const session = await ortLib.InferenceSession.create(
-    fs.readFileSync(modelPath), { executionProviders: ['wasm'] });
-  removebgSessions[quality] = session;
-  return session;
-}
-// Refinement mask RMBG terkuantisasi: model q8 menghasilkan bintik di
-// latar dan lubang kecil di subjek. Median 3×3 + closing + isi lubang +
-// buang komponen kecil membersihkannya; interior dipaksa penuh dan area
-// jauh di luar subjek dipaksa 0 agar tidak ada sisa latar menempel.
-// alpha: Float32Array 0..1 ukuran w×h -> Buffer gray 8-bit.
-function refineMask(alpha, w, h) {
-  const n = w * h;
-  // Median 3×3 (buang bintik satu piksel).
-  const med = new Float32Array(n);
-  const win = new Float32Array(9);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let k = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        const yy = Math.min(h - 1, Math.max(0, y + dy)) * w;
-        for (let dx = -1; dx <= 1; dx++) {
-          win[k++] = alpha[yy + Math.min(w - 1, Math.max(0, x + dx))];
-        }
-      }
-      win.sort();
-      med[y * w + x] = win[4];
-    }
-  }
-  let core = new Uint8Array(n);
-  for (let i = 0; i < n; i++) core[i] = med[i] > 0.5 ? 1 : 0;
-  const morph = (src, dilate) => {
-    const dst = new Uint8Array(n);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let v = dilate ? 0 : 1;
-        for (let dy = -1; dy <= 1 && (dilate ? !v : v); dy++) {
-          const yy = y + dy;
-          if (yy < 0 || yy >= h) { if (!dilate) v = 0; continue; }
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = x + dx;
-            if (xx < 0 || xx >= w) { if (!dilate) v = 0; continue; }
-            if (dilate ? src[yy * w + xx] : !src[yy * w + xx]) { v = dilate ? 1 : 0; break; }
-          }
-        }
-        dst[y * w + x] = v;
-      }
-    }
-    return dst;
-  };
-  // Closing 2× (tutup celah/lubang kecil), lalu opening 1× (buang tonjolan bintik).
-  core = morph(morph(morph(morph(core, true), true), false), false);
-  // Isi lubang: flood-fill latar dari tepi; yang tidak terjangkau = lubang.
-  const fillHoles = (src) => {
-    const seen = new Uint8Array(n);
-    const stack = [];
-    for (let x = 0; x < w; x++) { stack.push(x, (h - 1) * w + x); }
-    for (let y = 0; y < h; y++) { stack.push(y * w, y * w + w - 1); }
-    while (stack.length) {
-      const i = stack.pop();
-      if (seen[i] || src[i]) continue;
-      seen[i] = 1;
-      const x = i % w, y = (i / w) | 0;
-      if (x > 0) stack.push(i - 1);
-      if (x < w - 1) stack.push(i + 1);
-      if (y > 0) stack.push(i - w);
-      if (y < h - 1) stack.push(i + w);
-    }
-    const dst = new Uint8Array(n);
-    for (let i = 0; i < n; i++) dst[i] = (src[i] || !seen[i]) ? 1 : 0;
-    return dst;
-  };
-  core = fillHoles(core);
-  // Buang komponen kecil (sisa latar); subjek terpisah yang besar tetap.
-  {
-    const label = new Int32Array(n).fill(-1);
-    const sizes = [];
-    for (let s = 0; s < n; s++) {
-      if (!core[s] || label[s] !== -1) continue;
-      const id = sizes.length;
-      let size = 0;
-      const stack = [s];
-      label[s] = id;
-      while (stack.length) {
-        const i = stack.pop(); size++;
-        const x = i % w, y = (i / w) | 0;
-        const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1,
-          y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
-        for (const j of nb) {
-          if (j >= 0 && core[j] && label[j] === -1) { label[j] = id; stack.push(j); }
-        }
-      }
-      sizes.push(size);
-    }
-    const minSize = Math.max(300, n * 0.0025);
-    const biggest = sizes.indexOf(Math.max(...sizes, 0));
-    for (let i = 0; i < n; i++) {
-      if (core[i] && sizes[label[i]] < minSize && label[i] !== biggest) core[i] = 0;
-    }
-  }
-  core = fillHoles(morph(morph(core, false), true));
-  const inner = morph(morph(core, false), false);
-  const outer = morph(morph(core, true), true);
-  const gray = Buffer.alloc(n);
-  for (let i = 0; i < n; i++) {
-    let v = Math.max(0, Math.min(1, (med[i] - 0.06) / 0.88));
-    if (inner[i]) v = 1;
-    if (!outer[i]) v = 0;
-    gray[i] = Math.round(v * 255);
-  }
-  return gray;
-}
+// Hapus latar di server: modul terpisah removebg.js.
+const { HAS_REMOVEBG, removeBackgroundBuffer } = require('./removebg')({
+  HAS_FFMPEG, ffmpegFile, tmpFile, probeMedia, safeFilename,
+});
 
-// buffer foto -> { data PNG transparan, width, height, name } atau { error, code }
-async function removeBackgroundBuffer(fileBuf, fileName, quality) {
-  const q = quality === 'cepat' ? 'cepat' : 'rapi';
-  const inPath = tmpFile(fileBuf, '.upload');
-  const tmpPaths = [inPath];
-  try {
-    const probe = await probeMedia(inPath);
-    if (!probe || probe.kind !== 'photo' || !probe.width || !probe.height) {
-      return { code: 400, error: 'File ini tidak terbaca sebagai foto. Pilih foto JPG, PNG, atau WebP ya.' };
-    }
-    // Ukuran hasil: sisi terpanjang maksimal 1600 piksel, rasio dipertahankan.
-    const outScale = Math.min(1, 1600 / Math.max(probe.width, probe.height));
-    const outW = Math.max(2, Math.round(probe.width * outScale));
-    const outH = Math.max(2, Math.round(probe.height * outScale));
-    // Ukuran masukan model.
-    let inW, inH, mean, std;
-    if (q === 'rapi') {
-      inW = 1024; inH = 1024;
-      mean = [0.5, 0.5, 0.5]; std = [1, 1, 1];
-    } else {
-      const s = Math.min(512 / Math.min(probe.width, probe.height),
-        1024 / Math.max(probe.width, probe.height));
-      inW = Math.max(32, Math.round(probe.width * s / 32) * 32);
-      inH = Math.max(32, Math.round(probe.height * s / 32) * 32);
-      mean = [0.5, 0.5, 0.5]; std = [0.5, 0.5, 0.5];
-    }
-    // Dekode + resize ke raw RGB (autorotate EXIF lewat ffmpeg).
-    const { data: raw } = await ffmpegFile([
-      '-hide_banner', '-loglevel', 'error', '-i', inPath,
-      '-frames:v', '1', '-vf', `scale=${inW}:${inH}:flags=bilinear`,
-      '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-    ], '.raw');
-    if (raw.length < inW * inH * 3) throw new Error('Foto gagal dibaca server.');
-    const session = await getRemovebgSession(q);
-    const input = new Float32Array(3 * inW * inH);
-    for (let i = 0; i < inW * inH; i++) {
-      for (let c = 0; c < 3; c++) {
-        input[c * inW * inH + i] = (raw[i * 3 + c] / 255 - mean[c]) / std[c];
-      }
-    }
-    const t0 = Date.now();
-    const out = await session.run({
-      [session.inputNames[0]]: new ortLib.Tensor('float32', input, [1, 3, inH, inW]),
-    });
-    const mask = out[session.outputNames[0]];
-    const maskData = mask.data;
-    const maskW = mask.dims[3] || inW;
-    const maskH = mask.dims[2] || inH;
-    // Mask float -> raw gray 8-bit dengan normalisasi min-max.
-    let mn = Infinity, mx = -Infinity;
-    for (let i = 0; i < maskW * maskH; i++) {
-      if (maskData[i] < mn) mn = maskData[i];
-      if (maskData[i] > mx) mx = maskData[i];
-    }
-    const range = Math.max(1e-6, mx - mn);
-    let gray;
-    if (q === 'rapi') {
-      const alpha = new Float32Array(maskW * maskH);
-      for (let i = 0; i < maskW * maskH; i++) {
-        alpha[i] = Math.max(0, Math.min(1, (maskData[i] - mn) / range));
-      }
-      gray = refineMask(alpha, maskW, maskH);
-    } else {
-      gray = Buffer.alloc(maskW * maskH);
-      for (let i = 0; i < maskW * maskH; i++) {
-        let v = (maskData[i] - mn) / range;
-        // Kurva alpha: badan/baju yang alpha-nya tanggung dinaikkan,
-        // latar yang mendekati 0 tetap 0.
-        v = Math.pow(Math.max(0, Math.min(1, v)), 0.55);
-        gray[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
-      }
-    }
-    const maskPath = tmpFile(gray, '.gray');
-    tmpPaths.push(maskPath);
-    // Foto asli (maks 1600) + mask diskalakan -> PNG transparan.
-    const { data } = await ffmpegFile([
-      '-hide_banner', '-loglevel', 'error',
-      '-i', inPath,
-      '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${maskW}x${maskH}`, '-i', maskPath,
-      '-filter_complex',
-      `[0:v]scale=${outW}:${outH}:flags=lanczos,format=rgba[fg];`
-      + `[1:v]scale=${outW}:${outH}:flags=bilinear[mask];`
-      + '[fg][mask]alphamerge[out]',
-      '-map', '[out]', '-frames:v', '1', '-f', 'image2',
-    ], '.png');
-    const base = String(fileName || 'foto').replace(/\.[^.]+$/, '') || 'foto';
-    return {
-      data, width: outW, height: outH, quality: q,
-      secs: Math.max(1, Math.round((Date.now() - t0) / 1000)),
-      name: safeFilename(base + ' tanpa latar', 'png'),
-    };
-  } finally {
-    tmpPaths.forEach((p) => fs.unlink(p, () => {}));
-  }
-}
-
-// Parser multipart sederhana bersama (converter + hapus latar).
 async function parseMultipartUpload(req, maxBytes) {
   const ct = String(req.headers['content-type'] || '');
   const boundaryMatch = /boundary=(?:"([^"]+)"|([^;]+))/.exec(ct);
@@ -1545,6 +1314,49 @@ async function parseMultipartUpload(req, maxBytes) {
 
 // Inti converter: buffer masuk -> { data, plan, probe, name } atau { error, code }.
 // Dipakai jalur upload langsung (file kecil) dan jalur Blob (file besar).
+// Kompres foto ke target KB di server (jalur HEIC/format yang tidak bisa
+// dibaca browser HP; foto biasa dikompres langsung di HP). Iterasi:
+// dimensi terbesar dulu, kualitas tertinggi yang masih di bawah target.
+async function compressPhotoBuffer(inPath, probe, opts) {
+  const targetBytes = opts.targetkb * 1000; // aman di bawah angka KB persis
+  const isWebp = opts.format === 'webp';
+  const ext = isWebp ? 'webp' : 'jpg';
+  const mime = isWebp ? 'image/webp' : 'image/jpeg';
+  const origW = probe.width || 1600;
+  const widths = [...new Set([origW, 2048, 1600, 1280, 1024, 800, 640, 480, 320, 240]
+    .filter((w) => w <= origW))];
+  if (!widths.length) widths.push(origW);
+  const encode = async (w, q) => {
+    const scale = w < origW ? ['-vf', `scale=${w}:-2`] : [];
+    const codec = isWebp
+      ? ['-c:v', 'libwebp', '-quality', String(q), '-f', 'webp']
+      : ['-q:v', String(q), '-f', 'image2'];
+    const { data } = await ffmpegFile(
+      ['-hide_banner', '-loglevel', 'error', '-i', inPath,
+       '-frames:v', '1', ...scale, ...codec], '.' + ext);
+    return data;
+  };
+  // Kualitas: JPG q kecil = bagus (2..31), WebP q besar = bagus (10..95).
+  let best = null;
+  for (const w of widths) {
+    let lo = isWebp ? 10 : 2, hi = isWebp ? 95 : 31, found = null;
+    for (let i = 0; i < 6 && lo <= hi; i++) {
+      const mid = Math.round((lo + hi) / 2);
+      const data = await encode(w, mid);
+      if (data.length <= targetBytes) {
+        found = data;
+        if (isWebp) lo = mid + 1; else hi = mid - 1;
+      } else if (isWebp) hi = mid - 1; else lo = mid + 1;
+    }
+    if (found) { best = found; break; }
+  }
+  if (!best) {
+    // Target sangat kecil: hasil terkecil yang bisa dibuat tetap dikembalikan.
+    best = await encode(widths[widths.length - 1], isWebp ? 10 : 31);
+  }
+  return { data: best, plan: { ext, mime } };
+}
+
 async function convertBuffer(fileBuf, fileName, target, fields) {
   const inPath = tmpFile(fileBuf, '.upload');
   try {
@@ -1552,19 +1364,45 @@ async function convertBuffer(fileBuf, fileName, target, fields) {
     if (!probe) {
       return { code: 400, error: 'Tipe file ini tidak dikenali sebagai video, audio, atau foto.' };
     }
-    const plan = convertPlan(probe, target, parseConvertOpts(fields || {}));
-    if (plan.error) return { code: 400, error: plan.error };
-    const ffArgs = plan.buildArgs
-      ? ['-hide_banner', '-loglevel', 'error', ...plan.buildArgs(inPath)]
-      : ['-hide_banner', '-loglevel', 'error', ...(plan.preArgs || []),
-         '-i', inPath, ...plan.args];
-    let { data } = await ffmpegFile(ffArgs, '.' + (plan.pdfWrap ? 'jpg' : plan.ext));
-    if (plan.pdfWrap) {
-      const dims = imageDims(data);
-      data = buildPdfFromJpeg(data, dims.width, dims.height);
-    }
+    const opts = parseConvertOpts(fields || {});
     const base = String(fileName || 'file').replace(/\.[^.]+$/, '') || 'hasil konversi';
-    return { data, plan, probe, name: safeFilename(base, plan.ext) };
+    if (target === 'kompres') {
+      if (probe.kind !== 'photo') {
+        return { code: 400, error: 'Kompres foto hanya untuk file foto.' };
+      }
+      const out = await compressPhotoBuffer(inPath, probe, opts);
+      return { data: out.data, plan: out.plan, probe,
+        name: safeFilename(base + ' kompres', out.plan.ext) };
+    }
+    const runOnce = async (o) => {
+      const plan = convertPlan(probe, target, o);
+      if (plan.error) return { error: plan.error };
+      const ffArgs = plan.buildArgs
+        ? ['-hide_banner', '-loglevel', 'error', ...plan.buildArgs(inPath)]
+        : ['-hide_banner', '-loglevel', 'error', ...(plan.preArgs || []),
+           '-i', inPath, ...plan.args];
+      let { data } = await ffmpegFile(ffArgs, '.' + (plan.pdfWrap ? 'jpg' : plan.ext));
+      if (plan.pdfWrap) {
+        const dims = imageDims(data);
+        data = buildPdfFromJpeg(data, dims.width, dims.height);
+      }
+      return { data, plan };
+    };
+    let out = await runOnce(opts);
+    if (out.error) return { code: 400, error: out.error };
+    // Kompres video target MB: bila hasil masih di atas target, ulangi
+    // dengan bitrate diturunkan sebanding (maks 2x) agar benar di bawah.
+    const targetMB = parseFloat(opts.targetmb);
+    if (target === 'mp4' && targetMB > 0) {
+      for (let i = 0; i < 2 && out.data.length > targetMB * 1024 * 1024; i++) {
+        const ratio = (targetMB * 1024 * 1024) / out.data.length;
+        const retry = await runOnce({ ...opts,
+          targetmb: String(Math.max(0.5, targetMB * ratio * 0.94)) });
+        if (retry.error) break;
+        out = retry;
+      }
+    }
+    return { data: out.data, plan: out.plan, probe, name: safeFilename(base, out.plan.ext) };
   } finally {
     fs.unlink(inPath, () => {});
   }
@@ -1583,9 +1421,9 @@ async function handler(req, res) {
 
   if (u.pathname === '/api/health') {
     return sendJson(res, 200, {
-      ok: true, app: 'SedotLink', version: '7.7.0',
+      ok: true, app: 'SedotLink', version: '7.8.0',
       platforms: PLATFORMS.map((p) => p.name),
-      features: ['preview', 'photos', 'live-photo', 'mp3-cover', 'queue', 'pwa-share', 'converter', 'converter-plus', 'profile-photo', 'share', 'blob-upload', 'shortlink', 'removebg-server', 'enhance'],
+      features: ['preview', 'photos', 'live-photo', 'mp3-cover', 'queue', 'pwa-share', 'converter', 'converter-plus', 'profile-photo', 'share', 'blob-upload', 'shortlink', 'removebg-server', 'enhance', 'compress', 'cv-letter'],
       ffmpeg: HAS_FFMPEG,
       blob: HAS_BLOB,
       convertMaxMB: MAX_CONVERT_BYTES / 1024 / 1024,
@@ -2154,7 +1992,7 @@ async function handler(req, res) {
     const headers = { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' };
     // Halaman, tools.js, service worker & manifest jangan dicache lama:
     // klien lama pernah bertahan di versi rusak (proses berat di HP) karena ini.
-    if (u.pathname === '/' || /\/(index\.html|tools\.js|sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache, must-revalidate';
+    if (u.pathname === '/' || /\/(index\.html|tools\.js|kompres-dokumen\.js|style\.css|app\.js|sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache, must-revalidate';
     if (u.pathname === '/sw.js') headers['Service-Worker-Allowed'] = '/';
     res.writeHead(200, headers);
     res.end(data);

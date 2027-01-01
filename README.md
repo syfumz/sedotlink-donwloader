@@ -7,16 +7,35 @@ cover dan tag judul/artis. Ada juga antrian untuk memproses sampai 10 link
 sekaligus, converter file dari HP (maks 50 MB), foto profil HD
 (TikTok/Instagram/X/Facebook/Telegram), shortlink sendiri
 (`sedotlink.vercel.app/s/<kode>` + hitungan klik), alat foto (hapus latar
-PNG transparan di server + jernihkan gambar 2x/4x), dan tombol bagikan langsung
+PNG transparan di server + jernihkan gambar 2x/4x), kompres foto & video ke
+target ukuran, pembuat CV & surat lamaran PDF, dan tombol bagikan langsung
 (Web Share API) untuk meneruskan hasil ke WhatsApp/Telegram/aplikasi lain. Live di https://sedotlink.vercel.app
 
 **Update paksa (v7.7.0):** service worker diperiksa ulang tiap halaman dibuka/kembali terlihat (`updateViaCache: 'none'` + `reg.update()`), SW baru langsung aktif (`skipWaiting` + `clients.claim`) dan halaman dimuat ulang sekali; halaman membandingkan versinya dengan `/api/health` dan menampilkan banner "Versi baru tersedia" + tombol Muat Ulang (membersihkan cache + unregister SW) bila tertinggal. `sw.js`/`tools.js`/`index.html` disajikan `no-cache`. Ini memperbaiki klien lama yang bertahan di versi hapus-latar-di-HP.
 
-**Tampilan (v7.5):** mobile-first — di HP navigasi 5 alat (Unduh, Converter,
-Profil, Link, Foto) jadi bottom navigation bar ikon + label yang selalu
-terlihat dan enak di jempol; di desktop jadi tab bar pill di tengah. Hero
-ringkas, chip 30 platform satu baris geser di tab Unduh, target sentuh
-minimal 48px, fokus keyboard jelas, hormat `prefers-reduced-motion`.
+**Tampilan (v7.8):** bersih dan tenang — latar terang netral, satu warna
+aksen (merah logo) dipakai hemat, tanpa gradasi/glow/kaca berlebihan, logo
+tetap. Mobile-first — di HP navigasi 6 alat (Unduh, Converter, Profil, Link,
+Foto, Dokumen) jadi bottom navigation bar ikon + label; di desktop jadi tab
+bar di tengah. Chip 30 platform satu baris geser di tab Unduh, target sentuh
+minimal 48px, kontras teks kuat, fokus keyboard jelas, hormat
+`prefers-reduced-motion`.
+
+**Kompres (v7.8):** di tab Converter paling atas. Foto: target 50/100/200/
+300/500 KB atau custom, format JPG/WebP, batch maks 10 foto, hasil di bawah
+target (iterasi kualitas+dimensi), diproses langsung di browser HP; format
+yang tidak bisa dibaca browser (HEIC) lewat server (`target=kompres` +
+`targetkb` + `format`). Video: target 5/10/16/25 MB atau custom + resolusi
+maks, lewat jalur converter/Blob, hasil MP4 di bawah target (bitrate
+diturunkan ulang bila masih di atas), tunduk batas fungsi ±60 detik.
+
+**CV & surat lamaran (v7.8):** tab Dokumen. Form CV (nama, jabatan, kontak,
+ringkasan, pendidikan & pengalaman bisa tambah baris, keterampilan, bahasa,
+foto opsional dipotong kotak) dengan 3 template dan pratinjau langsung;
+surat lamaran formal bahasa Indonesia otomatis dari form + checklist
+lampiran, isi bisa diedit. Keduanya diunduh sebagai PDF A4 yang dibuat
+langsung di browser (`public/kompres-dokumen.js`, generator PDF sendiri
+tanpa library luar); data hanya tersimpan di localStorage perangkat.
 
 **Platform yang didukung (30):** TikTok, Instagram, Facebook, X/Twitter,
 Threads, Pinterest, Reddit, Snapchat, Likee, Bilibili, Telegram (postingan
@@ -59,7 +78,7 @@ konten yang butuh login.
     stiker animasi WebP/ambil frame JPG/MP3/MP3+cover/M4A/FLAC/WAV,
     audio→MP3/M4A/AAC/OGG/OPUS/FLAC/WAV/AIFF,
     foto→JPG/PNG/WebP/BMP/TIFF/ICO/PDF/stiker WebP 512. Opsi: potong
-    (start/dur), resolusi maks, target ukuran MP4 (5/10/16 MB), lebar+FPS
+    (start/dur), resolusi maks, target ukuran MP4 (5/10/16/25 MB atau custom 1–50), lebar+FPS
     GIF, bitrate MP3 (128/192/320), mono/stereo, normalisasi volume,
     lebar+ kualitas foto. Tipe file divalidasi dari isi (probe ffmpeg);
     file tidak disimpan permanen.

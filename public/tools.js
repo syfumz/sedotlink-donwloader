@@ -48,7 +48,7 @@ async function paintMyShorts() {
     const a = document.createElement('a');
     a.href = item.shortUrl; a.target = '_blank'; a.rel = 'noopener';
     a.textContent = item.shortUrl.replace(/^https?:\/\//, '');
-    a.style.fontWeight = '900'; a.style.color = '#ffb3c1'; a.style.wordBreak = 'break-all';
+    a.style.fontWeight = '900'; a.style.color = '#d81e4f'; a.style.wordBreak = 'break-all';
     const clicks = document.createElement('span');
     clicks.className = 'clicks';
     clicks.textContent = '… klik';
@@ -105,7 +105,7 @@ async function makeShort() {
     const a = document.createElement('a');
     a.href = d.shortUrl; a.target = '_blank'; a.rel = 'noopener';
     a.textContent = d.shortUrl.replace(/^https?:\/\//, '');
-    a.style.color = '#ffb3c1';
+    a.style.color = '#d81e4f';
     big.appendChild(a);
     const meta = document.createElement('div');
     meta.className = 'u';
