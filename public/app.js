@@ -376,7 +376,7 @@ if (window.matchMedia('(display-mode: standalone)').matches) {
 // karena service worker tidak pernah diperiksa ulang. Sekarang: periksa
 // SW baru tiap halaman dibuka/kembali terlihat, muat ulang sekali saat
 // SW baru mengambil alih, dan bandingkan versi halaman dengan server.
-const PAGE_VERSION = '7.8.0';
+const PAGE_VERSION = '7.9.0';
 if ('serviceWorker' in navigator) {
   let swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -808,10 +808,10 @@ async function fetchRetry(url, opts, step) {
 }
 // Upload file LANGSUNG ke Vercel Blob (tidak lewat server SedotLink),
 // jadi file di atas ±4,5 MB tidak ditolak platform.
-async function uploadToBlob(file, onProgress) {
+async function uploadToBlob(file, onProgress, prefix) {
   const progress = onProgress || setConvertProgress;
   const ext = (file.name.match(/\.([A-Za-z0-9]{1,8})$/) || [, 'bin'])[1].toLowerCase();
-  const pathname = 'converter/in/' + Date.now().toString(36) + '-'
+  const pathname = (prefix || 'converter/in/') + Date.now().toString(36) + '-'
     + Math.random().toString(36).slice(2, 12) + '.' + ext;
   const tokenRes = await fetchRetry('/api/blob-upload', {
     method: 'POST',

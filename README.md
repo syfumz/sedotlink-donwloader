@@ -8,7 +8,10 @@ sekaligus, converter file dari HP (maks 50 MB), foto profil HD
 (TikTok/Instagram/X/Facebook/Telegram), shortlink sendiri
 (`sedotlink.vercel.app/s/<kode>` + hitungan klik), alat foto (hapus latar
 PNG transparan di server + jernihkan gambar 2x/4x), kompres foto & video ke
-target ukuran, pembuat CV & surat lamaran PDF, dan tombol bagikan langsung
+target ukuran, pembuat CV & surat lamaran PDF, stiker WhatsApp (foto +
+bergerak + pack ZIP), pas foto latar merah/biru/putih + lembar 4R, scan
+dokumen PDF A4, undangan digital (`sedotlink.vercel.app/u/<kode>` + RSVP),
+dan tombol bagikan langsung
 (Web Share API) untuk meneruskan hasil ke WhatsApp/Telegram/aplikasi lain. Live di https://sedotlink.vercel.app
 
 **Update paksa (v7.7.0):** service worker diperiksa ulang tiap halaman dibuka/kembali terlihat (`updateViaCache: 'none'` + `reg.update()`), SW baru langsung aktif (`skipWaiting` + `clients.claim`) dan halaman dimuat ulang sekali; halaman membandingkan versinya dengan `/api/health` dan menampilkan banner "Versi baru tersedia" + tombol Muat Ulang (membersihkan cache + unregister SW) bila tertinggal. `sw.js`/`tools.js`/`index.html` disajikan `no-cache`. Ini memperbaiki klien lama yang bertahan di versi hapus-latar-di-HP.
@@ -37,6 +40,30 @@ lampiran, isi bisa diedit. Keduanya diunduh sebagai PDF A4 yang dibuat
 langsung di browser (`public/kompres-dokumen.js`, generator PDF sendiri
 tanpa library luar); data hanya tersimpan di localStorage perangkat.
 
+**Stiker WhatsApp, pas foto, scan & undangan (v7.9):** tab Foto ada
+**Stiker WhatsApp** — dari foto (potong kotak, latar transparan opsional via
+hapus latar server, teks atas/bawah, geser/zoom, WebP 512×512 di bawah
+100 KB) dan dari video pendek (WebP animasi 512×512 di bawah 500 KB,
+maks 10 detik, diproses server `POST /api/sticker-video[-blob]`); 3–30
+stiker dikumpulkan jadi pack ZIP (WebP + tray icon 96×96 PNG + petunjuk +
+metadata). WhatsApp tidak menerima pack langsung dari web, jadi pack
+dipasang lewat aplikasi stiker pihak ketiga. **Pas foto**: hapus latar
+server, ganti latar merah `#db1514`/biru/putih, ukuran 2×3/3×4/4×6 cm
+@300dpi, zoom + geser dengan panduan oval, JPG satuan (target KB opsional)
++ lembar cetak 4R. Tab Dokumen ada **Scan dokumen**: banyak halaman, 4 titik
+sudut bisa digeser, luruskan perspektif (homografi) di browser, mode
+warna/abu/hitam-putih, PDF A4 di bawah target 1/2/5 MB. **Undangan
+digital**: form jenis acara (pernikahan/khitanan/ulang tahun/pengajian),
+nama, tanggal+jam WIB, tempat + link Maps, susunan acara, foto (maks 3 MB)
+dan musik (maks 5 MB, hak cipta tanggung jawab pengguna) di Blob
+`undangan/foto|musik/`, 3 tema warna; halaman publik `/u/<kode>` (kode acak
+10 karakter) dengan sampul "Kepada Yth. <tamu>" dari `?to=`, hitung mundur,
+tombol Maps, kalender `.ics`, dan RSVP (nama + hadir/tidak/ragu + jumlah)
+tersimpan per RSVP di Blob; pemilik melihat daftar RSVP dengan kode rahasia
+yang ditampilkan sekali (server hanya menyimpan hash SHA-256-nya). Bagikan
+lewat link + teks WhatsApp siap salin + QR code (`GET /api/qr`, hanya link
+SedotLink). Rate limit buat undangan 10/10 menit dan RSVP 30/10 menit per IP.
+
 **Platform yang didukung (30):** TikTok, Instagram, Facebook, X/Twitter,
 Threads, Pinterest, Reddit, Snapchat, Likee, Bilibili, Telegram (postingan
 channel publik), LinkedIn, Bigo Live, Xiaohongshu/RedNote, Dailymotion, Vimeo,
@@ -52,7 +79,7 @@ konten yang butuh login.
 ## Cara kerja
 
 - `public/index.html` — frontend satu file (HTML/CSS/JS, tanpa build step).
-- `server.js` — server Node.js (dependency hanya `@vercel/blob`). Endpoint:
+- `server.js` — server Node.js (dependency `@vercel/blob` + `qrcode`). Endpoint:
   - `GET /api/health` — cek server hidup + daftar platform.
   - `POST /api/info` `{ "url": "..." }` — judul, thumbnail, durasi, pilihan kualitas.
   - `GET /api/download?url=...&kind=video|audio|mp3&height=720&title=...` — stream file unduhan

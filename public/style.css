@@ -582,3 +582,39 @@
     .tabs button{font-size:10.5px;padding:6px 1px}
     .tabs button svg{width:21px;height:21px}
   }
+
+/* v7.9: stiker WA, pas foto, scan, undangan */
+.checkrow{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px}
+.checkrow input{width:22px;height:22px;flex:none}
+.docform input[type=range]{width:100%;min-height:48px;accent-color:var(--accent)}
+.docform input[type=date],.docform input[type=time],.docform input[type=number]{
+  min-height:52px;border-radius:13px;border:1px solid #cfd2d6;background:#fff;
+  color:var(--text);padding:12px 14px;font-size:16px;width:100%}
+.stikerpreview{max-width:360px;margin:14px auto;border-radius:14px;overflow:hidden}
+.stikerpreview canvas{width:100%;display:block;touch-action:none;cursor:grab}
+.packgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin:12px 0}
+.packgrid:empty{display:none}
+.packitem{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:repeating-conic-gradient(#d8dade 0 25%,#f2f2f0 0 50%) 0 0/18px 18px}
+.packitem img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.packitem button{position:absolute;top:4px;right:4px;width:32px;height:32px;border-radius:999px;
+  border:1px solid #cfd2d6;background:#fff;font-size:15px;line-height:1;cursor:pointer}
+.packitem .sz{position:absolute;left:4px;bottom:4px;background:rgba(255,255,255,.92);
+  border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700}
+.paspreview{max-width:300px;margin:14px auto;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.paspreview canvas{width:100%;display:block}
+.scanpages{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.scanpages:empty{display:none}
+.scanpages button{min-height:48px;padding:10px 16px;border-radius:999px;border:1px solid #cfd2d6;
+  background:#fff;font-weight:700;cursor:pointer}
+.scanpages button.on{background:var(--accent);color:#fff;border-color:transparent}
+.scaneditor{margin-top:14px}
+.scaneditor canvas{width:100%;display:block;border-radius:12px;border:1px solid var(--line);
+  touch-action:none;background:#ececea}
+.rowbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.undqr{width:200px;max-width:60%;display:block;margin:14px auto;border:1px solid var(--line);border-radius:12px}
+.rsvptable{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:10px}
+.rsvptable th,.rsvptable td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+.ownerkey{font-family:ui-monospace,Menlo,monospace;font-size:17px;font-weight:800;
+  letter-spacing:.04em;word-break:break-all;background:#fff7e6;border:1px solid #ecd9a8;
+  border-radius:12px;padding:14px;margin:10px 0}

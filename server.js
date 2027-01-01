@@ -1408,12 +1408,69 @@ async function convertBuffer(fileBuf, fileName, target, fields) {
   }
 }
 
+
+// Stiker WhatsApp bergerak: WebP animasi 512x512 di bawah 500 KB
+// (syarat WhatsApp). Kualitas/FPS diturunkan bertahap sampai muat;
+// durasi dipotong maks 10 detik.
+async function makeAnimatedSticker(fileBuf, fileName, fields) {
+  const inPath = tmpFile(fileBuf, '.upload');
+  try {
+    const probe = await probeMedia(inPath);
+    if (!probe || probe.kind !== 'video') {
+      return { code: 400, error: 'Stiker bergerak hanya bisa dibuat dari file video.' };
+    }
+    const start = Math.max(0, Math.min(36000, parseFloat(fields.start) || 0));
+    let dur = parseFloat(fields.dur) || 3;
+    dur = Math.max(0.5, Math.min(10, dur));
+    if (probe.duration && start >= probe.duration) {
+      return { code: 400, error: 'Detik mulainya melewati akhir video.' };
+    }
+    const attempts = [
+      { fps: 15, q: 80 }, { fps: 12, q: 65 }, { fps: 10, q: 50 },
+      { fps: 8, q: 38 }, { fps: 8, q: 25 },
+    ];
+    let best = null;
+    for (const a of attempts) {
+      const { data } = await ffmpegFile(
+        ['-hide_banner', '-loglevel', 'error', '-ss', String(start), '-i', inPath,
+         '-t', String(dur), '-vf',
+         'fps=' + a.fps + ',scale=512:512:force_original_aspect_ratio=decrease,'
+         + 'pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
+         '-c:v', 'libwebp', '-quality', String(a.q), '-loop', '0', '-an', '-f', 'webp'],
+        '.webp');
+      best = data;
+      if (data.length < 500 * 1000) break;
+    }
+    // Masih kegedean: pendekkan durasinya separuh-separuh.
+    while (best && best.length >= 500 * 1000 && dur > 1) {
+      dur = Math.max(1, dur / 2);
+      const { data } = await ffmpegFile(
+        ['-hide_banner', '-loglevel', 'error', '-ss', String(start), '-i', inPath,
+         '-t', String(dur), '-vf',
+         'fps=8,scale=512:512:force_original_aspect_ratio=decrease,'
+         + 'pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
+         '-c:v', 'libwebp', '-quality', '25', '-loop', '0', '-an', '-f', 'webp'],
+        '.webp');
+      best = data;
+    }
+    const base = String(fileName || 'stiker').replace(/\.[^.]+$/, '') || 'stiker';
+    return { data: best, name: safeFilename(base + ' stiker', 'webp'), dur };
+  } finally {
+    fs.unlink(inPath, () => {});
+  }
+}
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
 
 
 const shortlink = require('./shortlink')({
   HAS_BLOB, blobSdk, fetchExternal, sendJson, readBody,
 });
+const undangan = require('./undangan')({
+  HAS_BLOB, blobSdk, sendJson, readBody, isOwnBlobUrl,
+});
+let QRCode = null;
+try { QRCode = require('qrcode'); } catch {}
 const { validateShortAlias, validateShortTarget } = shortlink;
 
 async function handler(req, res) {
@@ -1421,9 +1478,9 @@ async function handler(req, res) {
 
   if (u.pathname === '/api/health') {
     return sendJson(res, 200, {
-      ok: true, app: 'SedotLink', version: '7.8.0',
+      ok: true, app: 'SedotLink', version: '7.9.0',
       platforms: PLATFORMS.map((p) => p.name),
-      features: ['preview', 'photos', 'live-photo', 'mp3-cover', 'queue', 'pwa-share', 'converter', 'converter-plus', 'profile-photo', 'share', 'blob-upload', 'shortlink', 'removebg-server', 'enhance', 'compress', 'cv-letter'],
+      features: ['preview', 'photos', 'live-photo', 'mp3-cover', 'queue', 'pwa-share', 'converter', 'converter-plus', 'profile-photo', 'share', 'blob-upload', 'shortlink', 'removebg-server', 'enhance', 'compress', 'cv-letter', 'wa-sticker', 'pas-foto', 'scan', 'undangan'],
       ffmpeg: HAS_FFMPEG,
       blob: HAS_BLOB,
       convertMaxMB: MAX_CONVERT_BYTES / 1024 / 1024,
@@ -1757,18 +1814,31 @@ async function handler(req, res) {
         body,
         request: req,
         onBeforeGenerateToken: async (pathname, clientPayload) => {
-          if (!/^converter\/in\/[A-Za-z0-9._-]+$/.test(pathname)) {
+          const isConverter = /^converter\/in\/[A-Za-z0-9._-]+$/.test(pathname);
+          const isInvitePhoto = /^undangan\/foto\/[A-Za-z0-9._-]+$/.test(pathname);
+          const isInviteMusic = /^undangan\/musik\/[A-Za-z0-9._-]+$/.test(pathname);
+          if (!isConverter && !isInvitePhoto && !isInviteMusic) {
             throw new Error('Nama file upload tidak valid.');
           }
           let size = 0;
           try { size = Number(JSON.parse(clientPayload || '{}').size) || 0; } catch {}
-          if (size > MAX_CONVERT_BYTES) throw new Error('File terlalu besar. Maksimal 50 MB untuk converter.');
+          const maxBytes = isInvitePhoto ? 3 * 1024 * 1024
+            : isInviteMusic ? 5 * 1024 * 1024 : MAX_CONVERT_BYTES;
+          if (size > maxBytes) {
+            throw new Error(isConverter
+              ? 'File terlalu besar. Maksimal 50 MB untuk converter.'
+              : 'File terlalu besar untuk undangan (foto maks 3 MB, musik maks 5 MB).');
+          }
           return {
-            allowedContentTypes: ['video/*', 'audio/*', 'image/*', 'application/octet-stream'],
-            maximumSizeInBytes: MAX_CONVERT_BYTES,
+            allowedContentTypes: isInvitePhoto ? ['image/*']
+              : isInviteMusic ? ['audio/*']
+              : ['video/*', 'audio/*', 'image/*', 'application/octet-stream'],
+            maximumSizeInBytes: maxBytes,
             addRandomSuffix: true,
-            cacheControlMaxAge: 0,
-            ttlDays: 1,
+            cacheControlMaxAge: isConverter ? 0 : 86400,
+            // Media undangan disimpan permanen (tidak ada ttl), file
+            // converter dibersihkan otomatis setelah 1 hari.
+            ...(isConverter ? { ttlDays: 1 } : {}),
             validUntil: Date.now() + 30 * 60 * 1000,
           };
         },
@@ -1981,6 +2051,86 @@ async function handler(req, res) {
   }
 
 
+  // --- Stiker WhatsApp bergerak (video -> WebP animasi <500 KB) ----------
+  if (u.pathname === '/api/sticker-video' && req.method === 'POST') {
+    if (!HAS_FFMPEG) return sendJson(res, 500, { error: 'Pembuat stiker tidak tersedia di server ini.' });
+    const up = await parseMultipartUpload(req, 25 * 1024 * 1024);
+    if (up.error) return sendJson(res, up.code || 400, { error: up.error });
+    try {
+      const out = await makeAnimatedSticker(up.fileBuf, up.fileName, up.fields);
+      if (out.error) return sendJson(res, out.code || 400, { error: out.error });
+      res.writeHead(200, {
+        'Content-Type': 'image/webp',
+        'Content-Length': out.data.length,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(out.name)}`,
+      });
+      return res.end(out.data);
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Stiker gagal dibuat: ' + friendlyError(e.message) });
+    }
+  }
+  if (u.pathname === '/api/sticker-video-blob' && req.method === 'POST') {
+    if (!HAS_FFMPEG) return sendJson(res, 500, { error: 'Pembuat stiker tidak tersedia di server ini.' });
+    if (!HAS_BLOB) return sendJson(res, 501, { error: 'Penyimpanan upload belum aktif di server ini.' });
+    const body = await readBody(req);
+    const blobUrl = String(body.blobUrl || '');
+    if (!isOwnBlobUrl(blobUrl, '/converter/in/')) {
+      return sendJson(res, 400, { error: 'URL file upload tidak valid.' });
+    }
+    try {
+      const { body: fileBuf } = await fetchExternal(blobUrl, {
+        maxBytes: MAX_CONVERT_BYTES, timeout: 45000,
+      });
+      const out = await makeAnimatedSticker(
+        fileBuf, String(body.fileName || 'stiker').slice(0, 200), body);
+      if (out.error) return sendJson(res, out.code || 400, { error: out.error });
+      const blobName = out.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+      const outPath = 'converter/out/' + Date.now().toString(36) + '-'
+        + Math.random().toString(36).slice(2, 10) + '/' + blobName;
+      const put = await blobSdk.put(outPath, out.data, {
+        access: 'public', contentType: 'image/webp',
+        addRandomSuffix: false, cacheControlMaxAge: 0, ttlDays: 1,
+      });
+      cleanupOldBlobResults();
+      return sendJson(res, 200, {
+        url: put.url, name: out.name, size: out.data.length, mime: 'image/webp',
+      });
+    } catch (e) {
+      return sendJson(res, 502, { error: 'Stiker gagal dibuat: ' + friendlyError(e.message) });
+    } finally {
+      blobSdk.del(blobUrl).catch(() => {});
+    }
+  }
+
+  // --- QR code (untuk link undangan) --------------------------------------
+  if (u.pathname === '/api/qr' && req.method === 'GET') {
+    if (!QRCode) return sendJson(res, 501, { error: 'QR code belum tersedia di server ini.' });
+    const text = String(u.searchParams.get('text') || '').slice(0, 500);
+    let ok = false;
+    try {
+      const t = new URL(text);
+      ok = t.protocol === 'https:'
+        && ['sedotlink.vercel.app', 'sedotlink-downloader.vercel.app'].includes(t.hostname);
+    } catch {}
+    if (!ok) return sendJson(res, 400, { error: 'QR hanya untuk link SedotLink.' });
+    try {
+      const svg = await QRCode.toString(text, {
+        type: 'svg', margin: 2, width: 320,
+        color: { dark: '#1c1e24', light: '#ffffff' },
+      });
+      res.writeHead(200, {
+        'Content-Type': 'image/svg+xml',
+        'Cache-Control': 'public, max-age=86400',
+      });
+      return res.end(svg);
+    } catch (e) {
+      return sendJson(res, 502, { error: 'QR gagal dibuat: ' + e.message });
+    }
+  }
+
+  if (await undangan.handleUndangan(req, res, u)) return;
+  if (res.writableEnded) return;
+
   if (await shortlink.handleShort(req, res, u)) return;
   if (res.writableEnded) return;
 
@@ -1992,7 +2142,7 @@ async function handler(req, res) {
     const headers = { 'Content-Type': MIME[path.extname(filePath)] || 'application/octet-stream' };
     // Halaman, tools.js, service worker & manifest jangan dicache lama:
     // klien lama pernah bertahan di versi rusak (proses berat di HP) karena ini.
-    if (u.pathname === '/' || /\/(index\.html|tools\.js|kompres-dokumen\.js|style\.css|app\.js|sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache, must-revalidate';
+    if (u.pathname === '/' || /\/(index\.html|tools\.js|kompres-dokumen\.js|fitur-baru\.js|style\.css|app\.js|sw\.js|manifest\.webmanifest)$/.test(u.pathname)) headers['Cache-Control'] = 'no-cache, must-revalidate';
     if (u.pathname === '/sw.js') headers['Service-Worker-Allowed'] = '/';
     res.writeHead(200, headers);
     res.end(data);
@@ -2004,7 +2154,7 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.handler = handler;
 // Untuk pengujian unit lokal (parser live photo & pembuat Motion Photo).
-module.exports._test = { buildMotionPhoto, buildZip, findLiveClipUrl, extractLiveClips, summarize, parseProfileInput, imageDims, convertPlan, parseConvertOpts, buildPdfFromJpeg, isOwnBlobUrl, MAX_CONVERT_BYTES, validateShortAlias, validateShortTarget, enhancePlan };
+module.exports._test = { buildMotionPhoto, buildZip, findLiveClipUrl, extractLiveClips, summarize, parseProfileInput, imageDims, convertPlan, parseConvertOpts, buildPdfFromJpeg, isOwnBlobUrl, MAX_CONVERT_BYTES, validateShortAlias, validateShortTarget, enhancePlan, makeAnimatedSticker };
 
 // Hanya listen bila dijalankan langsung (Docker/Render/lokal);
 // di Vercel handler dipakai sebagai serverless function (api/[...slug].js).

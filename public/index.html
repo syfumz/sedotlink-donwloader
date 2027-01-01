@@ -30,7 +30,7 @@
     <h1>Unduh media dari link</h1>
     <p class="tag">Tempel link TikTok, Instagram, Facebook, dan 27 platform lain.
       Video, foto, audio, atau MP3 — gratis, tanpa daftar. Ada juga kompres
-      file, converter, dan pembuat CV.</p>
+      file, converter, CV, stiker WhatsApp, pas foto, scan dokumen, dan undangan digital.</p>
   </header>
 
   <div class="tabs" role="tablist" aria-label="Pilih alat">
@@ -296,6 +296,121 @@
       <div class="err" id="photoErr"></div>
       <div class="toolresult" id="photoResult"></div>
     </main>
+
+    <main class="card toolcard">
+      <h2>Stiker WhatsApp</h2>
+      <p class="sub">Foto atau video pendek jadi stiker siap pakai: ukuran 512×512,
+        foto di bawah 100 KB, stiker bergerak di bawah 500 KB (syarat WhatsApp).
+        Kumpulkan 3–30 stiker jadi satu pack ZIP.</p>
+      <div class="modetoggle" role="tablist">
+        <button type="button" id="modeStikerFoto" class="on">Dari foto</button>
+        <button type="button" id="modeStikerVideo">Dari video (bergerak)</button>
+      </div>
+      <div id="stikerFotoBox">
+        <label class="dropzone" style="margin-top:14px">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+          <b>Pilih foto buat stiker</b>
+          <span>JPG, PNG, atau WebP</span>
+          <input type="file" id="stikerFotoFile" accept="image/*">
+        </label>
+        <div class="docform" style="margin-top:14px">
+          <label class="checkrow"><input type="checkbox" id="stikerTransparan" checked>
+            Latar transparan (dihapus di server, ±3 detik)</label>
+          <div class="docgrid">
+            <label>Teks atas (opsional)<input type="text" id="stikerTeksAtas" maxlength="40" placeholder="cth. MANTAP"></label>
+            <label>Teks bawah (opsional)<input type="text" id="stikerTeksBawah" maxlength="40" placeholder="cth. banget!"></label>
+          </div>
+          <label>Zoom foto<input type="range" id="stikerZoom" min="50" max="250" value="100"></label>
+        </div>
+        <p class="sub" style="margin-top:8px">Geser fotonya langsung di pratinjau buat mengatur posisi.</p>
+        <div class="checker stikerpreview" id="stikerPreviewWrap" style="display:none">
+          <canvas id="stikerCanvas" width="512" height="512"></canvas>
+        </div>
+        <button class="primary" id="stikerFotoGo" type="button" style="display:none">Buat stiker foto</button>
+        <div class="err" id="stikerFotoErr"></div>
+        <div class="toolresult" id="stikerFotoResult"></div>
+      </div>
+      <div id="stikerVideoBox" style="display:none">
+        <label class="dropzone" style="margin-top:14px">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5z"/></svg>
+          <b>Pilih video pendek</b>
+          <span>Maksimal 50 MB · diambil maks 10 detik</span>
+          <input type="file" id="stikerVideoFile" accept="video/*">
+        </label>
+        <div class="fileinfo" id="stikerVideoInfo"></div>
+        <div class="docform" style="margin-top:14px">
+          <div class="docgrid">
+            <label>Mulai dari detik<input type="number" id="stikerVideoStart" min="0" step="0.5" value="0"></label>
+            <label>Durasi detik (maks 10)<input type="number" id="stikerVideoDur" min="0.5" max="10" step="0.5" value="3"></label>
+          </div>
+        </div>
+        <div class="upprogress" id="stikerVideoProgress">
+          <span id="stikerVideoProgressText">Memproses…</span>
+          <div class="bar"><div class="fill" id="stikerVideoProgressFill"></div></div>
+        </div>
+        <button class="primary" id="stikerVideoGo" type="button" style="display:none">Buat stiker bergerak</button>
+        <div class="err" id="stikerVideoErr"></div>
+        <div class="toolresult" id="stikerVideoResult"></div>
+      </div>
+      <div class="docsec" style="margin-top:20px">Pack stiker saya</div>
+      <p class="sub">Tekan <b>+ Masukkan pack</b> pada hasil stiker. Pack berisi 3–30 stiker
+        diunduh sebagai ZIP (file WebP + ikon pack). Jujur saja: WhatsApp tidak menerima
+        pack langsung dari web, jadi ZIP-nya dipasang lewat aplikasi stiker pihak ketiga
+        (mis. Sticker Maker) — caranya ada di file petunjuk dalam ZIP.</p>
+      <div class="packgrid" id="stikerPackGrid"></div>
+      <div class="docform">
+        <div class="docgrid">
+          <label>Nama pack<input type="text" id="stikerPackNama" maxlength="50" placeholder="cth. Stiker Kelas 12"></label>
+          <label>Pembuat<input type="text" id="stikerPackPembuat" maxlength="50" placeholder="cth. Zaki"></label>
+        </div>
+      </div>
+      <button class="primary" id="stikerPackGo" type="button">Unduh pack (ZIP)</button>
+      <div class="err" id="stikerPackErr"></div>
+    </main>
+
+    <main class="card toolcard">
+      <h2>Pas foto</h2>
+      <p class="sub">Foto wajah jadi pas foto latar merah, biru, atau putih ukuran resmi
+        2×3, 3×4, atau 4×6 cm (300 dpi). Latar dihapus di server, lalu kamu atur
+        posisi wajahnya. Hasilnya foto satuan + lembar cetak 4R.</p>
+      <label class="dropzone">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c1.4-3.4 4.2-5 7.5-5s6.1 1.6 7.5 5"/></svg>
+        <b>Pilih foto wajah</b>
+        <span>Wajah menghadap kamera, cahaya cukup</span>
+        <input type="file" id="pasFotoFile" accept="image/*">
+      </label>
+      <div class="segrow" id="pasFotoBg">
+        <span class="seglabel">Warna latar</span>
+        <button type="button" data-bg="#db1514" class="on">Merah</button>
+        <button type="button" data-bg="#2456a6">Biru</button>
+        <button type="button" data-bg="#ffffff">Putih</button>
+      </div>
+      <div class="docform" style="margin-top:12px">
+        <div class="docgrid">
+          <label>Ukuran
+            <select id="pasFotoSize">
+              <option value="2x3">2×3 cm</option>
+              <option value="3x4" selected>3×4 cm</option>
+              <option value="4x6">4×6 cm</option>
+            </select></label>
+          <label>Target ukuran file
+            <select id="pasFotoTarget">
+              <option value="0" selected>Bebas (kualitas bagus)</option>
+              <option value="100">Di bawah 100 KB</option>
+              <option value="200">Di bawah 200 KB</option>
+              <option value="500">Di bawah 500 KB</option>
+            </select></label>
+        </div>
+        <label>Zoom wajah<input type="range" id="pasFotoZoom" min="50" max="200" value="100"></label>
+        <label>Geser atas–bawah<input type="range" id="pasFotoGeser" min="-100" max="100" value="0"></label>
+      </div>
+      <div class="paspreview" id="pasFotoPreviewWrap" style="display:none">
+        <canvas id="pasFotoCanvas"></canvas>
+      </div>
+      <button class="primary" id="pasFotoGo" type="button" style="display:none">Hapus latar &amp; buat pas foto</button>
+      <div class="err" id="pasFotoErr"></div>
+      <div class="toolresult" id="pasFotoResult"></div>
+    </main>
   </div>
 
 
@@ -382,6 +497,104 @@
         <div class="err" id="suratErr"></div>
       </div>
     </main>
+
+    <main class="card toolcard">
+      <h2>Scan dokumen</h2>
+      <p class="sub">Foto kertas, KTP, KK, atau ijazah diluruskan jadi PDF A4 rapi.
+        Geser 4 titik sudutnya mengikuti tepi kertas, bisa banyak halaman,
+        dan ukuran PDF-nya bisa dibatasi buat upload berkas.</p>
+      <label class="dropzone">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h8L19.5 8v13.5h-13.5z"/><path d="M13.5 2.5v6h6"/><path d="M9 13h6M9 17h6"/></svg>
+        <b>Pilih foto dokumen (bisa banyak)</b>
+        <span>Tiap foto jadi satu halaman PDF</span>
+        <input type="file" id="scanFile" accept="image/*" multiple>
+      </label>
+      <div class="docform" style="margin-top:14px">
+        <div class="docgrid">
+          <label>Mode hasil
+            <select id="scanMode">
+              <option value="warna" selected>Warna</option>
+              <option value="abu">Abu-abu</option>
+              <option value="bw">Hitam-putih bersih</option>
+            </select></label>
+          <label>Batas ukuran PDF
+            <select id="scanTarget">
+              <option value="1">Di bawah 1 MB</option>
+              <option value="2" selected>Di bawah 2 MB</option>
+              <option value="5">Di bawah 5 MB</option>
+              <option value="0">Bebas (paling jernih)</option>
+            </select></label>
+        </div>
+      </div>
+      <div class="scanpages" id="scanPages"></div>
+      <div class="scaneditor" id="scanEditor" style="display:none">
+        <canvas id="scanCanvas"></canvas>
+        <p class="sub" style="margin-top:8px">Geser titik-titik sudutnya ke tepi kertas.
+          Halaman <b id="scanPageLabel">1</b> dari <b id="scanPageTotal">1</b>.</p>
+        <div class="rowbtns">
+          <button type="button" class="mini" id="scanPrev">← Halaman sebelumnya</button>
+          <button type="button" class="mini" id="scanNext">Halaman berikutnya →</button>
+          <button type="button" class="mini" id="scanDelete">Hapus halaman ini</button>
+        </div>
+      </div>
+      <button class="primary" id="scanGo" type="button" style="display:none">Buat PDF scan</button>
+      <div class="err" id="scanErr"></div>
+      <div class="toolresult" id="scanResult"></div>
+    </main>
+
+    <main class="card toolcard">
+      <h2>Undangan digital</h2>
+      <p class="sub">Buat halaman undangan sendiri: ada sampul nama tamu, hitung mundur,
+        tombol lokasi, tambah ke kalender, dan konfirmasi kehadiran (RSVP).
+        Link-nya tinggal dibagikan lewat WhatsApp. Yang disimpan hanya data undangan
+        dan RSVP tamu; tanpa akun, jadi simpan baik-baik kode pemiliknya.</p>
+      <div class="docform">
+        <label>Jenis acara
+          <select id="undType">
+            <option value="pernikahan" selected>Pernikahan</option>
+            <option value="khitanan">Khitanan</option>
+            <option value="ulangtahun">Ulang tahun</option>
+            <option value="pengajian">Pengajian / acara umum</option>
+          </select></label>
+        <div class="docgrid">
+          <label><span id="undName1Label">Nama mempelai 1</span><input type="text" id="undName1" maxlength="80" placeholder="cth. Budi"></label>
+          <label><span id="undName2Label">Nama mempelai 2</span><input type="text" id="undName2" maxlength="80" placeholder="cth. Sari"></label>
+        </div>
+        <div class="docgrid">
+          <label>Tanggal acara<input type="date" id="undDate"></label>
+          <label>Jam mulai (WIB)<input type="time" id="undTime" value="09:00"></label>
+        </div>
+        <label>Nama tempat<input type="text" id="undVenue" maxlength="120" placeholder="cth. Gedung Serbaguna Melati"></label>
+        <label>Alamat tempat<input type="text" id="undAddress" maxlength="200" placeholder="cth. Jl. Contoh No. 1, Tuban"></label>
+        <label>Link Google Maps (opsional)<input type="url" id="undMaps" maxlength="500" placeholder="https://maps.app.goo.gl/…"></label>
+        <label>Susunan acara (opsional)<textarea id="undAgenda" maxlength="1500" placeholder="cth.&#10;09.00 Akad nikah&#10;11.00 Resepsi"></textarea></label>
+        <label>Tema warna
+          <select id="undTheme">
+            <option value="hijau" selected>Hijau daun</option>
+            <option value="emas">Emas cokelat</option>
+            <option value="biru">Biru tenang</option>
+          </select></label>
+        <label>Foto undangan (opsional, maks 3 MB)
+          <input type="file" id="undPhoto" accept="image/*" style="min-height:52px;padding:12px 0;color:var(--muted)"></label>
+        <label>Musik latar (opsional, maks 5 MB)
+          <input type="file" id="undMusic" accept="audio/*" style="min-height:52px;padding:12px 0;color:var(--muted)"></label>
+        <p class="sub">Musik yang kamu upload tanggung jawabmu sendiri soal hak ciptanya.
+          Foto dan musik disimpan di penyimpanan SedotLink agar tamu bisa membukanya.</p>
+      </div>
+      <button class="primary" id="undGo" type="button">Buat undangan sekarang</button>
+      <div class="err" id="undErr"></div>
+      <div class="toolresult" id="undResult"></div>
+      <div class="docsec" style="margin-top:20px">Lihat RSVP tamu</div>
+      <div class="docform">
+        <div class="docgrid">
+          <label>Kode undangan<input type="text" id="undRsvpCode" maxlength="10" placeholder="10 karakter di link /u/…"></label>
+          <label>Kode pemilik rahasia<input type="text" id="undRsvpKey" maxlength="40" placeholder="kode saat undangan dibuat"></label>
+        </div>
+      </div>
+      <button class="primary" id="undRsvpGo" type="button">Lihat daftar RSVP</button>
+      <div class="err" id="undRsvpErr"></div>
+      <div class="toolresult" id="undRsvpResult"></div>
+    </main>
   </div>
 
   <section class="help">
@@ -432,6 +645,14 @@
         Tab <b>Dokumen</b> untuk membuat <b>CV</b> (3 template, bisa pakai foto) dan
         <b>surat lamaran</b> formal, hasilnya PDF A4 siap kirim dan datanya hanya
         tersimpan di perangkatmu.</p></div></details>
+    <details><summary>Bisa stiker WhatsApp, pas foto, scan, dan undangan?</summary>
+      <div class="body"><p>Bisa. Tab <b>Foto</b> ada <b>Stiker WhatsApp</b> dari foto
+        (latar transparan + teks) dan video pendek bergerak, bisa dikumpulkan jadi pack ZIP,
+        plus <b>Pas foto</b> latar merah/biru/putih ukuran 2×3, 3×4, 4×6 dan lembar cetak 4R.
+        Tab <b>Dokumen</b> ada <b>Scan dokumen</b> (foto kertas diluruskan 4 titik jadi PDF A4)
+        dan <b>Undangan digital</b> dengan sampul nama tamu, hitung mundur, lokasi, kalender,
+        dan RSVP. Pack stiker dipasang lewat aplikasi stiker pihak ketiga karena WhatsApp
+        tidak menerima pack langsung dari web.</p></div></details>
     <details><summary>Apakah SedotLink gratis?</summary>
       <div class="body"><p>Gratis dan tanpa daftar. Kamu cukup menempel link dan memilih format unduhannya.</p></div></details>
     <details><summary>Bolehkah mengunduh video orang lain?</summary>
@@ -448,12 +669,13 @@
   <footer>
     SedotLink hanya alat bantu teknis. Unduh hanya konten milikmu sendiri atau yang kamu punya izinnya,
     dan hormati hak cipta serta ketentuan platform asal.<br>
-    Dibuat oleh syfumz · SedotLink v7.8
+    Dibuat oleh syfumz · SedotLink v7.9
   </footer>
 </div>
 
 <script src="/app.js"></script>
 <script src="/tools.js"></script>
 <script src="/kompres-dokumen.js"></script>
+<script src="/fitur-baru.js"></script>
 </body>
 </html>
