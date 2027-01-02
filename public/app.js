@@ -376,7 +376,7 @@ if (window.matchMedia('(display-mode: standalone)').matches) {
 // karena service worker tidak pernah diperiksa ulang. Sekarang: periksa
 // SW baru tiap halaman dibuka/kembali terlihat, muat ulang sekali saat
 // SW baru mengambil alih, dan bandingkan versi halaman dengan server.
-const PAGE_VERSION = '7.9.0';
+const PAGE_VERSION = '7.9.1';
 if ('serviceWorker' in navigator) {
   let swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

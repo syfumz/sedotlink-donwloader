@@ -1,6 +1,6 @@
 {
   "name": "sedotlink-downloader",
-  "version": "7.9.0",
+  "version": "7.9.1",
   "description": "Web downloader 30 platform media sosial: TikTok, Instagram, Facebook, X, Likee, Bilibili, Telegram, dan lainnya (selain YouTube).",
   "main": "server.js",
   "scripts": {

@@ -1,8 +1,8 @@
 // Service worker SedotLink: cache halaman utama + ikon saja.
 // API dan unduhan TIDAK pernah dicache.
-// v7.9.0: stiker WA + pas foto + scan + undangan digital; paksa update — klien lama pernah bertahan di versi rusak
+// v7.9.1: perbaikan pesan error privat palsu + retry; v7.9.0: stiker WA + pas foto + scan + undangan digital; paksa update — klien lama pernah bertahan di versi rusak
 // (hapus latar proses di HP) karena tidak pernah memeriksa SW baru.
-const CACHE = 'sedotlink-v7-9-0';
+const CACHE = 'sedotlink-v7-9-1';
 const CORE = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/tools.js', '/kompres-dokumen.js', '/fitur-baru.js', '/style.css', '/app.js'];
 
 self.addEventListener('install', (e) => {
